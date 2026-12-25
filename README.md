@@ -1,87 +1,27 @@
 # Full-Stack Asynchronous Expense Tracker
 
-A secure, asynchronous full-stack expense tracking platform featuring a **FastAPI** backend, **PostgreSQL** database with async **SQLAlchemy 2.0**, automated financial insights powered by a local **Ollama LLM**, and an interactive **Streamlit** frontend dashboard.
-
----
-
-## Overview
-
-The Expense Tracker enables users to log personal expenditures, organize them across custom categories, query records with dynamic filters and sorting, and visualize financial habits through an interactive analytics dashboard. The platform integrates a local Ollama instance running `llama3.2` to generate structured, personalized budget advice and saving tips directly from database aggregations.
+Full-stack expense tracker built with **FastAPI**, **PostgreSQL** with async **SQLAlchemy 2.0**, **Redis**, AI insights by **Ollama LLM**, and **Streamlit** frontend dashboard.
 
 ---
 
 ## Tech Stack
 
-### Backend
-
-- **Framework**: FastAPI (Python 3.12+)
-- **Database & ORM**: PostgreSQL, SQLAlchemy 2.0 (AsyncIO), aiosqlite (in-memory test runtime)
-- **Database Migrations**: Alembic (Async)
-- **Authentication & Security**: OAuth2 Password Bearer with JWT (`python-jose`), Argon2 password hashing (`pwdlib`)
-- **Validation & Serialization**: Pydantic V2, Pydantic-Settings
-- **AI / LLM Integration**: Ollama (local `llama3.2` inference with structured JSON formatting)
-- **Testing**: Pytest, Pytest-Asyncio, HTTPX
-
-### Frontend
-
-- **Framework**: Streamlit
-- **API Client**: HTTPX (synchronous REST integration)
-- **Theming & Styling**: Native Streamlit configuration (`.streamlit/config.toml`) with custom CSS injection and modern SaaS blue accents (`#2563EB`)
+- **Backend:** FastAPI, SQLAlchemy 2.0 (AsyncIO), PostgreSQL, Alembic, Pydantic V2
+- **Caching:** Redis (`redis.asyncio`)
+- **Auth:** OAuth2 + JWT (`python-jose`), Argon2 password hashing (`pwdlib`)
+- **AI Insight:** Local Ollama (`llama3.2` / `qwen2.5:3b`) with structured JSON output
+- **Frontend:** Streamlit, HTTPX, browser cookie persistence (`extra-streamlit-components`)
+- **Testing:** Pytest, Pytest-Asyncio, in-memory SQLite (`aiosqlite`)
 
 ---
 
-## Implemented Features
+## Key Features
 
-### 1. Authentication & Multi-Tenancy
-
-- User registration with password complexity enforcement and Argon2 hashing.
-- OAuth2 password grant login producing signed JWT access tokens with user ID claims.
-- Protected `/api/v1/users/me` endpoint verifying token authenticity and returning profile data.
-- Strict multi-tenant data isolation: all expense and category queries are scoped to the authenticated user ID.
-
-### 2. Category Management
-
-- Full CRUD for user-scoped expense categories.
-- Database uniqueness constraints preventing duplicate category names per user.
-- Cascade deletion handling associated expenses safely.
-
-### 3. Expense Management & Dynamic Queries
-
-- Full CRUD for expenses (creation, listing, partial updates via `PATCH`, deletion).
-- Foreign key verification ensuring assigned categories exist and belong to the user.
-- Dynamic filtering engine:
-    - Category UUID filter
-    - Minimum and maximum amount thresholds
-    - Date interval bounds (`start_date`, `end_date`)
-- Configurable sorting (`date`, `amount`, `title`) and direction control (`asc`, `desc`).
-- Offset-limit pagination.
-
-### 4. Financial Analytics & Local AI Advisor
-
-- SQL aggregations calculating total lifetime spending and current month totals.
-- Group-by category spending summaries calculating monetary totals and percentage distribution.
-- On-demand AI financial advisor: prompts local Ollama (`llama3.2`) with aggregated metrics to produce executive summaries and actionable savings tips in strict JSON.
-
-### 5. Interactive Streamlit Client
-
-- **Session State Management**: Persistent token and user session handling with clean logout mechanics.
-- **Login & Register Views**: Tabbed authentication forms with real-time API error and success feedback.
-- **Analytics Dashboard**: Metric cards (Total Spending, Current Month Spending, Active Categories), category breakdown bar charts, and an interactive AI financial advisor with loader spinners.
-- **Expense Operations**:
-    - Add expense form with dynamic category dropdowns and date pickers.
-    - Live query filters (category select, minimum amount threshold, date sorting).
-    - Tabular expense listing.
-    - Update expander with dropdown selector that dynamically pre-fills form fields (title, amount, category index, date, description) and issues `PATCH` requests.
-    - Delete expense expander with confirmation buttons.
-    - Toast notifications (`st.toast`) persisting success messages across reruns.
-- **Category Operations**: Side-by-side category creation form and active categories list with deletion controls.
-- **Custom UI Theming**: Modern SaaS blue palette (`#2563EB`), dark mode contrast, increased base font readability, and styled toast popups.
-
-### 6. Production Hardening & Reliability
-
-- Standardized `APIResponse[T]` envelope for all HTTP responses (`success`, `code`, `message`, `data`).
-- Centralized exception handlers for `HTTPException`, Pydantic `RequestValidationError` (422), SQLAlchemy `IntegrityError` (409), and unhandled server errors (500).
-- 21 automated integration tests in `backend/tests/` running against an in-memory SQLite database using `StaticPool` and `httpx.AsyncClient`.
+- **Auth & Multi-Tenancy:** JWT authentication with Argon2 hashing, persistent browser cookie sessions across page reloads, and strict per-user data isolation.
+- **Expenses & Categories:** Full CRUD for categories and expenses, dynamic filtering (category, amount range, date bounds), sorting, and offset-limit pagination.
+- **Analytics & AI Advisor:** SQL aggregations for lifetime/monthly spending and category breakdowns, paired with an on-demand local Ollama advisor that generates budget summaries and saving tips.
+- **Redis Caching:** Caches Ollama responses for 30 minutes using a SHA-256 hash of the user's spending summary (`ai_insight:{user_id}:{hash}`). Automatically invalidates whenever expenses change and fails open if Redis is offline.
+- **API & Testing:** Consistent `APIResponse[T]` envelope, centralized exception handlers, and 21 async integration tests.
 
 ---
 
@@ -91,65 +31,31 @@ The Expense Tracker enables users to log personal expenditures, organize them ac
 ExpenseTracker/
 ├── .gitignore
 ├── README.md
-├── learning_plan.md
-├── docs/
-│   ├── advance_plan.md
-│   └── plan.md
 ├── backend/
 │   ├── alembic.ini
 │   ├── main.py
 │   ├── pytest.ini
 │   ├── requirements.txt
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── api/
-│   │   │   └── v1/
-│   │   │       └── endpoints/
-│   │   │           ├── auth.py
-│   │   │           ├── users.py
-│   │   │           ├── categories.py
-│   │   │           └── expenses.py
-│   │   ├── core/
-│   │   │   ├── config.py
-│   │   │   ├── security.py
-│   │   │   ├── dependencies.py
-│   │   │   └── exceptions.py
-│   │   ├── db/
-│   │   │   ├── base.py
-│   │   │   └── session.py
-│   │   ├── models/
-│   │   │   ├── user.py
-│   │   │   ├── category.py
-│   │   │   └── expense.py
-│   │   ├── schemas/
-│   │   │   ├── user.py
-│   │   │   ├── category.py
-│   │   │   ├── expense.py
-│   │   │   ├── token.py
-│   │   │   └── response.py
-│   │   └── services/
-│   │       ├── user_service.py
-│   │       ├── category_service.py
-│   │       ├── expense_service.py
-│   │       └── ai_service.py
+│   │   ├── api/v1/endpoints/   # auth, users, categories, expenses
+│   │   ├── core/               # config, security, dependencies, exceptions
+│   │   ├── db/                 # SQLAlchemy session & Redis client
+│   │   ├── models/             # User, Category, Expense ORM models
+│   │   ├── schemas/            # Pydantic request/response schemas
+│   │   └── services/           # Business logic & Ollama AI service
 │   ├── migrations/
-│   │   ├── env.py
-│   │   ├── script.py.mako
-│   │   └── versions/
 │   └── tests/
 │       ├── conftest.py
 │       ├── test_auth.py
 │       ├── test_categories.py
 │       └── test_expenses.py
 └── frontend/
-    ├── .streamlit/
-    │   └── config.toml
+    ├── .streamlit/config.toml
     ├── api_client.py
     ├── config.py
     ├── main.py
     ├── plan.md
     ├── requirements.txt
-    └── streamlit_guide.md
 ```
 
 ---
@@ -159,8 +65,9 @@ ExpenseTracker/
 ### Prerequisites
 
 - Python 3.10+
-- PostgreSQL database instance
-- Local Ollama instance running the `llama3.2` model (`ollama run llama3.2`)
+- PostgreSQL
+- Redis (or via Docker: `docker run -d --name expensetracker-redis -p 6379:6379 --restart unless-stopped redis:7-alpine`)
+- Local Ollama running your chosen model (`ollama run llama3.2`)
 
 ---
 
@@ -171,6 +78,7 @@ ExpenseTracker/
 
     ```env
     DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/expensetracker
+    REDIS_URL=redis://localhost:6379/0
     JWT_KEY=your-secure-random-secret-key
     JWT_ALGORITHM=HS256
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES=60
