@@ -2,6 +2,10 @@ import streamlit as st
 import api_client
 from datetime import date
 
+import time
+from datetime import datetime, timedelta
+import extra_streamlit_components as stx
+
 st.set_page_config(page_title="Expense Tracker", layout="wide")
 st.markdown(
     """
@@ -34,11 +38,27 @@ st.markdown(
     unsafe_allow_html=True
 )
 
+cookies = stx.CookieManager(key="auth_cookies")
+
+
+
+
+
 if "token" not in st.session_state:
     st.session_state["token"] = None
 
 if "user" not in st.session_state:
     st.session_state["user"] = None
+
+if st.session_state["token"] is None:
+    saved_token = cookies.get("access_token")
+    if saved_token:
+        user_data, status = api_client.get_current_user(saved_token)
+        if status == 200:
+            st.session_state["token"] = saved_token
+            st.session_state["user"] = user_data.get("data")
+        else:
+            cookies.delete("access_token")
 
 
 if st.session_state["token"] is None:
@@ -57,6 +77,12 @@ if st.session_state["token"] is None:
                     st.session_state["token"] = data["access_token"]
                     user_data, _ = api_client.get_current_user(data["access_token"])
                     st.session_state["user"] = user_data.get("data")
+                    cookies.set(
+                        "access_token",
+                        data["access_token"],
+                        expires_at=datetime.now() + timedelta(minutes=60)
+                    )
+                    time.sleep(0.2)
                     st.rerun()
                 else:
                     st.error(data.get("message", "Login failed"))
@@ -80,8 +106,10 @@ else:
 
         st.subheader(f"Welcome, {username}!")
         if st.button("Log Out"):
+            cookies.delete("access_token")
             st.session_state["token"] = None
             st.session_state["user"] = None
+            time.sleep(0.2)
             st.rerun()
 
     st.title("Expense Tracker")
