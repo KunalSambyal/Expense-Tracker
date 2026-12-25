@@ -48,7 +48,7 @@ async def get_expense_summary(
     summary_data = await ExpenseService.get_summary(db, current_user.id)
 
     if include_ai:
-        summary_data["ai_insight"] = await AIService.generate_insight(summary_data)
+        summary_data["ai_insight"] = await AIService.generate_insight(current_user.id, summary_data)
 
     return APIResponse(
         message="Summary retrieved.",
